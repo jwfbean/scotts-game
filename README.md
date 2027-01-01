@@ -1,0 +1,37 @@
+# Scott's Game
+
+A game my brother Scott had me build when I was 13. It ran on a Commodore 64, written in BASIC, using the C64 character set.
+
+Decades later, I described it from memory to two AI models — Simon (my Muse) and Gemma, running locally — with almost the same prompt, and had each rebuild it for the browser. Both versions are in this repo. Even though look and feel are different, the game is the same.
+
+## The game
+
+A bordered, blank screen. A ball (character 81 or 87) in the center. An X (character 86) at a random location.
+
+- Press an arrow key and the ball moves in that direction — only vertically or horizontally.
+- **There is no friction in the world of Scott's Game.** Once moving, the ball moves forever until it hits an obstacle: the border, a block, or the X. Any of them bounces it back the way it came.
+- Hit the X and it turns into a block (character 102). Another X appears somewhere else.
+- You can switch "lanes" at any time by pressing an arrow key, which is how you line up with the next X.
+
+That's it. That's the game. The screen gradually fills with blocks, your own blocks start cutting lanes in half, and maneuvering gets harder until you're boxed in.
+
+## The two versions
+
+|  | [`simon/`](simon/) | [`gemma/`](gemma/) |
+| --- | --- | --- |
+| Look | Commodore blue color scheme, captured and updated | Black and white |
+| Movement | Smooth | Blocky, cell-to-cell, like a BASIC loop |
+| Extras | Touch pad, swipe, WASD, score HUD, pause, optional blips | Keeps it spare |
+| Feel | More complete, more modern | More authentically retro |
+
+Simon's version also has one deliberate deviation from the original, added after playtesting: the ball speeds up a little with each point (starting at 8.5 cells/sec, +0.12 per block, capped at 18). The original, as far as anyone remembers, did not do this. Blame modern hardware.
+
+## Running it
+
+Simon's version is a single self-contained HTML file. Open `simon/index.html` or `gemma/index.html` in a browser, or serve the repo with GitHub Pages and play both.
+
+## Credits
+
+- Game design: Scott, who presumably knew exactly what he was doing.
+- Original BASIC implementation: Jeff, age 13.
+- Browser versions: Simon and Gemma, from Jeff's description.
