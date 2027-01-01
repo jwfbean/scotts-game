@@ -17,21 +17,21 @@ That's it. That's the game. The screen gradually fills with blocks, your own blo
 
 ## The two versions
 
-|  | [`simon/`](simon/) | [`gemma/`](gemma/) |
+|  | [`muse/`](muse/) | [`gemma/`](gemma/) |
 | --- | --- | --- |
 | Look | Commodore blue color scheme, captured and updated | Black and white |
 | Movement | Smooth | Blocky, cell-to-cell, like a BASIC loop |
 | Extras | Touch pad, swipe, WASD, score HUD, pause, optional blips | Keeps it spare |
 | Feel | More complete, more modern | More authentically retro |
 
-Simon's version also has one deliberate deviation from the original, added after playtesting: the ball speeds up a little with each point (starting at 8.5 cells/sec, +0.12 per block, capped at 18). The original, as far as anyone remembers, did not do this. Blame modern hardware.
+Muse's version also has one deliberate deviation from the original, added after playtesting: the ball speeds up a little with each point (starting at 8.5 cells/sec, +0.12 per block, capped at 18). The original, as far as anyone remembers, did not do this. Blame modern hardware.
 
 ## Running it
 
-Simon's version is a single self-contained HTML file. Open `simon/index.html` or `gemma/index.html` in a browser, or serve the repo with GitHub Pages and play both.
+Muse's version is a single self-contained HTML file. Gemma's is Javascript embedded in HTML. Open `muse/index.html` or `gemma/index.html` in a browser to play.
 
 ## Credits
 
 - Game design: Scott, who presumably knew exactly what he was doing.
 - Original BASIC implementation: Jeff, age 13.
-- Browser versions: Simon and Gemma, from Jeff's description.
+- Browser versions: Muse and Gemma, from Jeff's description.
