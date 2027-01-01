@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="Scott's Game — a modernized take on a Commodore 64 BASIC game. Steer the ball into the X; every X becomes a permanent block." />
+    <link rel="icon" href="data:," />
+    <title>Scott's Game</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=VT323&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #dfe3f2;
+        --ink: #1d1a3a;
+        --muted: #55517e;
+        --panel: #eef0fa;
+        --line: #b9bde0;
+        --accent: #40318d;
+        --accent-ink: #ffffff;
+        --key-bg: #ffffff;
+        --key-line: #a9aede;
+        --key-shadow: #8f94c4;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #12101f;
+          --ink: #e6e4ff;
+          --muted: #a5a1cc;
+          --panel: #1c1933;
+          --line: #37325e;
+          --accent: #7869c4;
+          --accent-ink: #ffffff;
+          --key-bg: #262145;
+          --key-line: #4a4480;
+          --key-shadow: #0a0817;
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      main {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 18px 16px 40px;
+      }
+      .goal {
+        margin: 2px 0 14px;
+        font-size: 1rem;
+        line-height: 1.55;
+        max-width: 44rem;
+      }
+      .goal strong { font-weight: 600; }
+
+      /* ---------- HUD ---------- */
+      .hud {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .stat {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 6px 10px 4px;
+        flex: 1 1 0;
+        min-width: 0;
+      }
+      .hud .btn { flex: none; align-self: stretch; }
+      .stat .label {
+        display: block;
+        font-size: 0.62rem;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .stat .value {
+        font-family: "VT323", "IBM Plex Mono", monospace;
+        font-size: 1.9rem;
+        line-height: 1.05;
+      }
+      .hud .spacer { flex: 1; }
+
+      /* ---------- Screen ---------- */
+      .screen-wrap {
+        position: relative;
+        border-radius: 16px;
+        padding: 10px;
+        background: linear-gradient(160deg, #8a7bd8, #6a5cc0 55%, #574aa8);
+        box-shadow: 0 18px 44px rgba(24, 18, 70, 0.35), inset 0 1px 0 rgba(255,255,255,0.35);
+      }
+      .screen-inner {
+        position: relative;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #352879;
+      }
+      canvas#game {
+        display: block;
+        width: 100%;
+        height: auto;
+        touch-action: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .scanlines {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: repeating-linear-gradient(
+          to bottom,
+          rgba(0, 0, 0, 0) 0,
+          rgba(0, 0, 0, 0) 2px,
+          rgba(10, 6, 40, 0.13) 3px,
+          rgba(10, 6, 40, 0) 4px
+        );
+        mix-blend-mode: multiply;
+      }
+      .vignette {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(8, 5, 36, 0.38) 100%);
+      }
+
+      /* ---------- Overlay ---------- */
+      .overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        text-align: center;
+        padding: 20px;
+        background: rgba(22, 16, 66, 0.74);
+        color: #cfc9ff;
+        z-index: 3;
+        touch-action: none;
+      }
+      .overlay[hidden] { display: none; }
+      .ready-chip {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        z-index: 3;
+        pointer-events: none;
+        background: rgba(22, 16, 66, 0.82);
+        border: 1px solid rgba(168, 200, 255, 0.45);
+        border-radius: 8px;
+        padding: 6px 14px 8px;
+        color: #cfc9ff;
+        max-width: 68%;
+      }
+      .ready-chip[hidden] { display: none; }
+      .ready-chip .big {
+        font-family: "VT323", monospace;
+        font-size: 1.7rem;
+        line-height: 1;
+        color: #ffffff;
+      }
+      .ready-chip .hint { font-size: 0.74rem; color: #bdb6f2; line-height: 1.4; }
+      .overlay .big {
+        font-family: "VT323", monospace;
+        font-size: clamp(2.6rem, 9vw, 4.4rem);
+        line-height: 1;
+        color: #ffffff;
+        letter-spacing: 0.04em;
+      }
+      .big .cursor {
+        display: inline-block;
+        width: 0.55em;
+        height: 0.82em;
+        margin-left: 0.12em;
+        background: #cfc9ff;
+        vertical-align: baseline;
+        animation: blink 1.06s steps(1) infinite;
+      }
+      @keyframes blink { 50% { opacity: 0; } }
+      .overlay p {
+        margin: 0;
+        font-size: 0.92rem;
+        line-height: 1.55;
+        max-width: 30rem;
+        color: #bdb6f2;
+      }
+      .overlay .final-score {
+        font-family: "VT323", monospace;
+        font-size: 1.7rem;
+        color: #ffd75e;
+      }
+      .btn {
+        font: inherit;
+        font-weight: 600;
+        font-size: 0.95rem;
+        min-height: 48px;
+        padding: 10px 22px;
+        border-radius: 10px;
+        border: 1px solid var(--key-line);
+        background: var(--key-bg);
+        color: var(--ink);
+        cursor: pointer;
+        box-shadow: 0 3px 0 var(--key-shadow);
+      }
+      .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--key-shadow); }
+      .btn:focus-visible, .dpad button:focus-visible {
+        outline: 3px solid #ffd75e;
+        outline-offset: 2px;
+      }
+      .btn.primary {
+        background: #ffd75e;
+        border-color: #d9ae2e;
+        color: #2a2103;
+        box-shadow: 0 4px 0 #a97f14;
+        font-size: 1.05rem;
+        padding: 12px 34px;
+      }
+      .btn.primary:active { box-shadow: 0 1px 0 #a97f14; }
+
+      /* ---------- Controls ---------- */
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px 32px;
+        align-items: flex-start;
+        margin-top: 20px;
+      }
+      .dpad {
+        display: grid;
+        grid-template-columns: repeat(3, 58px);
+        grid-template-rows: repeat(3, 58px);
+        gap: 6px;
+        margin: 0 auto;
+      }
+      .dpad button {
+        font: inherit;
+        font-size: 1.35rem;
+        border-radius: 12px;
+        border: 1px solid var(--key-line);
+        background: var(--key-bg);
+        color: var(--ink);
+        cursor: pointer;
+        box-shadow: 0 4px 0 var(--key-shadow);
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .dpad button:active, .dpad button.pressed {
+        transform: translateY(3px);
+        box-shadow: 0 1px 0 var(--key-shadow);
+        background: var(--accent);
+        color: var(--accent-ink);
+      }
+      .dpad .up { grid-area: 1 / 2; }
+      .dpad .left { grid-area: 2 / 1; }
+      .dpad .center {
+        grid-area: 2 / 2;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--muted);
+        font-size: 1rem;
+      }
+      .dpad .right { grid-area: 2 / 3; }
+      .dpad .down { grid-area: 3 / 2; }
+
+      .side {
+        flex: 1 1 260px;
+        min-width: min(100%, 260px);
+      }
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 16px;
+      }
+      .howto h2 {
+        font-size: 0.8rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin: 0 0 8px;
+        font-weight: 600;
+      }
+      .howto ul {
+        margin: 0;
+        padding-left: 1.15em;
+        line-height: 1.65;
+        font-size: 0.92rem;
+      }
+      .howto li { margin-bottom: 4px; }
+      kbd {
+        font: inherit;
+        font-size: 0.85em;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-bottom-width: 2px;
+        border-radius: 5px;
+        padding: 0 5px;
+      }
+      .legend {
+        margin-top: 26px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.88rem;
+        line-height: 1.7;
+      }
+      .legend .glyph { color: var(--ink); font-weight: 600; }
+      .visually-hidden {
+        position: absolute;
+        width: 1px; height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+      @media (min-width: 760px) {
+        main { padding-top: 26px; }
+        .goal { font-size: 1.06rem; }
+        .dpad { margin: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .big .cursor { animation: none; }
+        .btn:active, .dpad button:active { transform: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="goal">
+        <strong>Scott's Game</strong> — steer the ball into the <strong>X</strong>. Every X you hit turns into a
+        permanent block and a new X appears — fill as much of the screen as you
+        can before the blocks box you in.
+      </p>
+
+      <div class="hud">
+        <div class="stat" aria-hidden="true"><span class="label">Blocks</span><span class="value" id="stat-blocks">0</span></div>
+        <div class="stat" aria-hidden="true"><span class="label">Filled</span><span class="value" id="stat-filled">0%</span></div>
+        <div class="stat" aria-hidden="true"><span class="label">Best</span><span class="value" id="stat-best">0</span></div>
+        <button class="btn primary" id="btn-pause" type="button">Start</button>
+      </div>
+
+      <div class="screen-wrap">
+        <div class="screen-inner">
+          <canvas id="game" width="900" height="600" role="img"
+            aria-label="Game screen: a ball in the center of a bordered field, with one X to reach."></canvas>
+          <div class="scanlines" aria-hidden="true"></div>
+          <div class="vignette" aria-hidden="true"></div>
+
+          <div class="ready-chip" id="overlay-ready">
+            <div class="big">READY.<span class="cursor" aria-hidden="true"></span></div>
+            <div class="hint">Start, arrow key, or swipe to launch.</div>
+          </div>
+
+          <div class="overlay" id="overlay-paused" hidden>
+            <div class="big">PAUSED</div>
+            <p>Take a breath. The blocks aren't going anywhere.</p>
+            <button class="btn primary" id="btn-resume" type="button">Keep playing</button>
+          </div>
+
+          <div class="overlay" id="overlay-over" hidden>
+            <div class="big">BOXED IN</div>
+            <div class="final-score" id="final-score"></div>
+            <p id="final-note"></p>
+            <button class="btn primary" id="btn-again" type="button">Play again</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="dpad" role="group" aria-label="Steer the ball">
+          <button type="button" class="up" data-dir="up" aria-label="Steer up">↑</button>
+          <button type="button" class="left" data-dir="left" aria-label="Steer left">←</button>
+          <div class="center" aria-hidden="true">●</div>
+          <button type="button" class="right" data-dir="right" aria-label="Steer right">→</button>
+          <button type="button" class="down" data-dir="down" aria-label="Steer down">↓</button>
+        </div>
+
+        <div class="side">
+          <div class="btn-row">
+            <button class="btn" id="btn-new" type="button">New game</button>
+            <button class="btn" id="btn-sound" type="button" aria-pressed="true">Sound: On</button>
+          </div>
+          <section class="howto" aria-label="How to play">
+            <h2>How to play</h2>
+            <ul>
+              <li>Steer with <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> — on a phone, swipe the screen or use the pad.</li>
+              <li>Once launched, the ball moves forever — there is no friction in Scott's Game. Arrow keys only change its direction: tap a perpendicular arrow mid-lane to switch lanes, or the opposite arrow to reverse on the spot.</li>
+              <li>Hitting the border, a block, or the <strong>X</strong> bounces the ball back the way it came.</li>
+              <li>Hit the <strong>X</strong> and it becomes a permanent block where it stands, a new X appears at a random empty spot, and the ball speeds up a little. The game ends when the blocks box you in.</li>
+              <li><kbd>Space</kbd> pauses, <kbd>R</kbd> starts over.</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+
+      <p class="legend">
+        Scott's Game, modernized from the Commodore 64 BASIC original, PETSCII glyphs and all:
+        <span class="glyph">●</span> ball (character 81) ·
+        <span class="glyph">╳</span> the X (character 86) ·
+        <span class="glyph">▒</span> block (character 102).
+      </p>
+
+      <p class="visually-hidden" role="status" id="live"></p>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var COLS = 28;          // interior width  (border drawn around it)
+        var ROWS = 18;          // interior height
+        var SPEED = 8.5;        // starting speed, cells per second — no friction
+        var SPEED_STEP = 0.12;  // extra cells/sec for every block placed
+        var SPEED_MAX = 18;     // cap, so late game stays steerable
+        var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        var canvas = document.getElementById("game");
+        var ctx = canvas.getContext("2d");
+        var elBlocks = document.getElementById("stat-blocks");
+        var elFilled = document.getElementById("stat-filled");
+        var elBest = document.getElementById("stat-best");
+        var elLive = document.getElementById("live");
+        var overlays = {
+          ready: document.getElementById("overlay-ready"),
+          paused: document.getElementById("overlay-paused"),
+          over: document.getElementById("overlay-over")
+        };
+        var btnPause = document.getElementById("btn-pause");
+        var btnSound = document.getElementById("btn-sound");
+
+        var DIRS = {
+          up: { x: 0, y: -1 },
+          down: { x: 0, y: 1 },
+          left: { x: -1, y: 0 },
+          right: { x: 1, y: 0 }
+        };
+
+        var state = "ready"; // ready | playing | paused | over
+        var ball, prevBall, dir, pendingDirs, blocks, xPos, score, best = 0;
+        var accumulator = 0;
+        var bounceNudge = null; // {x, y} direction of a bounce this step
+        var particles = [];
+        var trail = [];
+        var popAt = {};         // "x,y" -> timestamp a block appeared
+        var soundOn = true;
+        var audioCtx = null;
+
+        function key(x, y) { return x + "," + y; }
+        function speed() { return Math.min(SPEED_MAX, SPEED + score * SPEED_STEP); }
+        function inside(x, y) { return x >= 0 && x < COLS && y >= 0 && y < ROWS; }
+        function isBlock(x, y) { return blocks.has(key(x, y)); }
+
+        function reachableEmpties() {
+          var seen = {};
+          var queue = [{ x: ball.x, y: ball.y }];
+          seen[key(ball.x, ball.y)] = true;
+          var empties = [];
+          while (queue.length) {
+            var c = queue.shift();
+            var names = ["up", "down", "left", "right"];
+            for (var i = 0; i < 4; i++) {
+              var nx = c.x + DIRS[names[i]].x;
+              var ny = c.y + DIRS[names[i]].y;
+              if (!inside(nx, ny) || isBlock(nx, ny) || seen[key(nx, ny)]) continue;
+              seen[key(nx, ny)] = true;
+              empties.push({ x: nx, y: ny });
+              queue.push({ x: nx, y: ny });
+            }
+          }
+          return empties;
+        }
+
+        function spawnX(minDist, minY) {
+          var empties = reachableEmpties();
+          if (!empties.length) return false;
+          var far = empties.filter(function (c) {
+            return Math.abs(c.x - ball.x) + Math.abs(c.y - ball.y) >= minDist &&
+              c.y >= (minY || 0);
+          });
+          var pool = far.length ? far : empties;
+          xPos = pool[Math.floor(Math.random() * pool.length)];
+          return true;
+        }
+
+        function reset() {
+          ball = { x: Math.floor(COLS / 2), y: Math.floor(ROWS / 2) };
+          prevBall = { x: ball.x, y: ball.y };
+          dir = { x: 1, y: 0 };
+          pendingDirs = [];
+          blocks = new Set();
+          score = 0;
+          accumulator = 0;
+          bounceNudge = null;
+          particles = [];
+          trail = [];
+          popAt = {};
+          spawnX(6, 6); // first X clear of the READY chip
+          updateHud();
+          canvas.setAttribute("aria-label",
+            "Game screen: a ball in the center of a bordered field, with one X to reach.");
+        }
+
+        function setState(next) {
+          state = next;
+          overlays.ready.hidden = next !== "ready";
+          overlays.paused.hidden = next !== "paused";
+          overlays.over.hidden = next !== "over";
+          btnPause.textContent =
+            next === "paused" ? "Resume" :
+            next === "ready" ? "Start" :
+            next === "over" ? "Restart" : "Pause";
+          if (next !== "playing" && ball) prevBall = { x: ball.x, y: ball.y };
+        }
+
+        function updateHud() {
+          elBlocks.textContent = String(score);
+          elFilled.textContent = Math.round((score / (COLS * ROWS)) * 100) + "%";
+          elBest.textContent = String(best);
+        }
+
+        /* ---------- sound ---------- */
+        function ensureAudio() {
+          if (!soundOn) return;
+          if (!audioCtx) {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          }
+          if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+        }
+        function blip(freq, dur, delay, gain) {
+          if (!soundOn || !audioCtx) return;
+          var t = audioCtx.currentTime + (delay || 0);
+          var osc = audioCtx.createOscillator();
+          var g = audioCtx.createGain();
+          osc.type = "square";
+          osc.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(gain || 0.05, t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          osc.connect(g).connect(audioCtx.destination);
+          osc.start(t);
+          osc.stop(t + dur + 0.02);
+        }
+        function sndCollect() { blip(660, 0.09, 0, 0.045); blip(990, 0.13, 0.07, 0.045); }
+        function sndBounce() { blip(140, 0.05, 0, 0.02); }
+        function sndOver() { blip(392, 0.16, 0, 0.05); blip(311, 0.16, 0.16, 0.05); blip(233, 0.3, 0.32, 0.05); }
+
+        /* ---------- game logic ---------- */
+        function collect() {
+          var bx = xPos.x, by = xPos.y;
+          blocks.add(key(bx, by));
+          popAt[key(bx, by)] = performance.now();
+          score += 1;
+          if (score > best) best = score;
+          dir = { x: -dir.x, y: -dir.y }; // bounce back off the new block
+          bounceNudge = { x: -dir.x, y: -dir.y };
+          sndCollect();
+          if (!reducedMotion) burst(bx, by);
+          updateHud();
+          elLive.textContent = score + (score === 1 ? " block" : " blocks") + " placed.";
+          canvas.setAttribute("aria-label",
+            "Game screen: " + score + " blocks placed, ball still moving, one X to reach.");
+          if (!spawnX(0)) gameOver();
+        }
+
+        function gameOver() {
+          setState("over");
+          sndOver();
+          var pct = Math.round((score / (COLS * ROWS)) * 100);
+          document.getElementById("final-score").textContent =
+            score + (score === 1 ? " block" : " blocks") + " · " + pct + "% of the screen filled";
+          document.getElementById("final-note").textContent =
+            score >= 150 ? "The screen is more block than air. Scott would be impressed." :
+            score >= 80 ? "A proper maze of your own making." :
+            score >= 35 ? "The walls closed in fast that time." :
+            "Boxed in early — mind the corners you paint yourself into.";
+          elLive.textContent = "Game over. " + score + " blocks placed.";
+          updateHud();
+        }
+
+        function step() {
+          prevBall = { x: ball.x, y: ball.y };
+          bounceNudge = null;
+          if (pendingDirs.length) dir = pendingDirs.shift();
+          var nx = ball.x + dir.x;
+          var ny = ball.y + dir.y;
+          if (xPos && nx === xPos.x && ny === xPos.y) {
+            collect();
+          } else if (!inside(nx, ny) || isBlock(nx, ny)) {
+            bounceNudge = { x: dir.x, y: dir.y };
+            dir = { x: -dir.x, y: -dir.y };
+            sndBounce();
+          } else {
+            ball = { x: nx, y: ny };
+            if (!reducedMotion) {
+              trail.push({ x: prevBall.x, y: prevBall.y, t: performance.now() });
+              if (trail.length > 14) trail.shift();
+            }
+          }
+        }
+
+        function burst(cx, cy) {
+          for (var i = 0; i < 16; i++) {
+            var a = Math.random() * Math.PI * 2;
+            var v = 1.5 + Math.random() * 3.5;
+            particles.push({
+              x: cx + 0.5, y: cy + 0.5,
+              vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+              t: performance.now(), life: 420 + Math.random() * 260,
+              color: i % 3 === 0 ? "#ffd75e" : "#a8c8ff"
+            });
+          }
+        }
+
+        /* ---------- input ---------- */
+        function steer(name) {
+          ensureAudio();
+          var d = DIRS[name];
+          if (!d) return;
+          if (state === "ready" || state === "over") {
+            if (state === "over") reset();
+            dir = { x: d.x, y: d.y };
+            pendingDirs = [];
+            setState("playing");
+            return;
+          }
+          if (state === "paused") return;
+          // Queue up to two turns so a quick double-press (up, then left)
+          // switches lanes on consecutive steps instead of dropping a turn.
+          // A perpendicular press turns on the next step; an opposite press
+          // reverses voluntarily. No cooldown.
+          var last = pendingDirs.length ? pendingDirs[pendingDirs.length - 1] : dir;
+          if (d.x === last.x && d.y === last.y) return;
+          if (pendingDirs.length >= 2) pendingDirs.shift();
+          pendingDirs.push({ x: d.x, y: d.y });
+        }
+
+        function startGame() {
+          ensureAudio();
+          if (state === "over") reset();
+          dir = { x: 1, y: 0 };
+          pendingDirs = [];
+          setState("playing");
+        }
+
+        function togglePause() {
+          if (state === "playing") setState("paused");
+          else if (state === "paused") { ensureAudio(); setState("playing"); }
+        }
+
+        var KEYMAP = {
+          ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+          w: "up", s: "down", a: "left", d: "right",
+          W: "up", S: "down", A: "left", D: "right"
+        };
+        document.addEventListener("keydown", function (e) {
+          if (KEYMAP[e.key]) {
+            e.preventDefault();
+            flashPad(KEYMAP[e.key]);
+            steer(KEYMAP[e.key]);
+          } else if (e.key === " " || e.key === "Spacebar") {
+            e.preventDefault();
+            if (state === "ready" || state === "over") startGame();
+            else togglePause();
+          } else if (e.key === "p" || e.key === "P") {
+            togglePause();
+          } else if (e.key === "r" || e.key === "R") {
+            reset();
+            setState("ready");
+          }
+        });
+
+        var padButtons = {};
+        document.querySelectorAll(".dpad button[data-dir]").forEach(function (btn) {
+          var name = btn.getAttribute("data-dir");
+          padButtons[name] = btn;
+          btn.addEventListener("pointerdown", function (e) {
+            e.preventDefault();
+            steer(name);
+          });
+          btn.addEventListener("click", function (e) {
+            e.preventDefault();
+            if (e.detail === 0) steer(name); // keyboard activation
+          });
+        });
+        function flashPad(name) {
+          var btn = padButtons[name];
+          if (!btn) return;
+          btn.classList.add("pressed");
+          setTimeout(function () { btn.classList.remove("pressed"); }, 130);
+        }
+
+        // Swipe on the screen to steer (overlay included, so a swipe can start).
+        var swipeSurface = document.querySelector(".screen-inner");
+        var swipeStart = null;
+        swipeSurface.addEventListener("pointerdown", function (e) {
+          swipeStart = { x: e.clientX, y: e.clientY };
+        });
+        swipeSurface.addEventListener("pointermove", function (e) {
+          if (!swipeStart) return;
+          var dx = e.clientX - swipeStart.x;
+          var dy = e.clientY - swipeStart.y;
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+          steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left")
+                                            : (dy > 0 ? "down" : "up"));
+          swipeStart = { x: e.clientX, y: e.clientY }; // allow chained turns
+        });
+        ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
+          swipeSurface.addEventListener(ev, function () { swipeStart = null; });
+        });
+
+        document.getElementById("btn-again").addEventListener("click", startGame);
+        document.getElementById("btn-resume").addEventListener("click", togglePause);
+        btnPause.addEventListener("click", function () {
+          ensureAudio();
+          if (state === "ready" || state === "over") startGame();
+          else togglePause();
+        });
+        document.getElementById("btn-new").addEventListener("click", function () {
+          reset();
+          setState("ready");
+        });
+        btnSound.addEventListener("click", function () {
+          soundOn = !soundOn;
+          btnSound.textContent = soundOn ? "Sound: On" : "Sound: Off";
+          btnSound.setAttribute("aria-pressed", String(soundOn));
+          if (soundOn) ensureAudio();
+        });
+
+        document.addEventListener("visibilitychange", function () {
+          if (document.hidden && state === "playing") setState("paused");
+        });
+
+        /* ---------- rendering ---------- */
+        function fitCanvas() {
+          var w = canvas.clientWidth;
+          if (!w) return;
+          var dpr = Math.min(window.devicePixelRatio || 1, 2);
+          var h = Math.round(w * (ROWS + 2) / (COLS + 2));
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+          canvas.style.height = h + "px";
+        }
+        window.addEventListener("resize", fitCanvas);
+
+        function draw(now) {
+          var W = canvas.width, H = canvas.height;
+          if (!W || !H) return;
+          var cell = W / (COLS + 2);
+
+          // Screen background
+          var grad = ctx.createLinearGradient(0, 0, 0, H);
+          grad.addColorStop(0, "#3d3196");
+          grad.addColorStop(1, "#2c2170");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, W, H);
+
+          // Faint dot grid in the play field
+          ctx.fillStyle = "rgba(168, 200, 255, 0.10)";
+          var dotR = Math.max(1, cell * 0.045);
+          for (var gx = 0; gx < COLS; gx++) {
+            for (var gy = 0; gy < ROWS; gy++) {
+              ctx.beginPath();
+              ctx.arc((gx + 1.5) * cell, (gy + 1.5) * cell, dotR, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          // Border cells
+          for (var bx = 0; bx < COLS + 2; bx++) {
+            drawBorderCell(bx, 0, cell);
+            drawBorderCell(bx, ROWS + 1, cell);
+          }
+          for (var by = 1; by < ROWS + 1; by++) {
+            drawBorderCell(0, by, cell);
+            drawBorderCell(COLS + 1, by, cell);
+          }
+
+          // Blocks (PETSCII ▒ checkerboard)
+          blocks.forEach(function (k) {
+            var parts = k.split(",");
+            var x = +parts[0], y = +parts[1];
+            var scale = 1;
+            var popped = popAt[k];
+            if (popped && !reducedMotion) {
+              var age = now - popped;
+              if (age < 180) scale = 0.6 + 0.4 * (age / 180);
+              else delete popAt[k];
+            }
+            drawBlock(x, y, cell, scale);
+          });
+
+          // The X (PETSCII ╳), gently pulsing
+          if (xPos && state !== "over") {
+            var pulse = reducedMotion ? 1 : 1 + 0.09 * Math.sin(now / 260);
+            drawX(xPos.x, xPos.y, cell, pulse);
+          }
+
+          // Trail
+          if (!reducedMotion) {
+            trail = trail.filter(function (t) { return now - t.t < 240; });
+            trail.forEach(function (t) {
+              var a = 0.16 * (1 - (now - t.t) / 240);
+              ctx.fillStyle = "rgba(140, 220, 255," + a.toFixed(3) + ")";
+              ctx.beginPath();
+              ctx.arc((t.x + 1.5) * cell, (t.y + 1.5) * cell, cell * 0.3, 0, Math.PI * 2);
+              ctx.fill();
+            });
+          }
+
+          // Ball (PETSCII ●), interpolated between cells
+          var t = state === "playing"
+            ? Math.min(1, accumulator * speed())
+            : 1;
+          var rx = prevBall.x + (ball.x - prevBall.x) * t;
+          var ry = prevBall.y + (ball.y - prevBall.y) * t;
+          if (bounceNudge && state === "playing") {
+            var n = Math.sin(t * Math.PI) * 0.22;
+            rx += bounceNudge.x * n;
+            ry += bounceNudge.y * n;
+          }
+          var cx = (rx + 1.5) * cell;
+          var cy = (ry + 1.5) * cell;
+          var r = cell * 0.43;
+          ctx.save();
+          ctx.shadowColor = "rgba(140, 220, 255, 0.9)";
+          ctx.shadowBlur = cell * 0.55;
+          var ballGrad = ctx.createRadialGradient(
+            cx - r * 0.35, cy - r * 0.35, r * 0.15, cx, cy, r);
+          ballGrad.addColorStop(0, "#ffffff");
+          ballGrad.addColorStop(0.65, "#cfeeff");
+          ballGrad.addColorStop(1, "#7fd0ff");
+          ctx.fillStyle = ballGrad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Particles
+          if (particles.length) {
+            particles = particles.filter(function (p) { return now - p.t < p.life; });
+            particles.forEach(function (p) {
+              var age = (now - p.t) / 1000;
+              var px = (p.x + p.vx * age + 1) * cell;
+              var py = (p.y + p.vy * age + 1) * cell;
+              ctx.globalAlpha = Math.max(0, 1 - (now - p.t) / p.life);
+              ctx.fillStyle = p.color;
+              var s = cell * 0.16;
+              ctx.fillRect(px - s / 2, py - s / 2, s, s);
+            });
+            ctx.globalAlpha = 1;
+          }
+        }
+
+        function drawBorderCell(x, y, cell) {
+          var px = x * cell, py = y * cell;
+          ctx.fillStyle = "#7869c4";
+          ctx.fillRect(px, py, cell + 0.5, cell + 0.5);
+          ctx.fillStyle = "rgba(255,255,255,0.16)";
+          ctx.fillRect(px, py, cell + 0.5, Math.max(1, cell * 0.14));
+          ctx.fillStyle = "rgba(20,14,70,0.28)";
+          ctx.fillRect(px, py + cell * 0.86, cell + 0.5, cell * 0.14);
+        }
+
+        function drawBlock(x, y, cell, scale) {
+          var size = cell * scale;
+          var px = (x + 1.5) * cell - size / 2;
+          var py = (y + 1.5) * cell - size / 2;
+          var sub = size / 4;
+          for (var i = 0; i < 4; i++) {
+            for (var j = 0; j < 4; j++) {
+              ctx.fillStyle = (i + j) % 2 === 0 ? "#a8c8ff" : "#5f7fe0";
+              ctx.fillRect(px + i * sub, py + j * sub, sub + 0.5, sub + 0.5);
+            }
+          }
+          ctx.strokeStyle = "rgba(16,10,60,0.55)";
+          ctx.lineWidth = Math.max(1, cell * 0.045);
+          ctx.strokeRect(px, py, size, size);
+        }
+
+        function drawX(x, y, cell, scale) {
+          var cx = (x + 1.5) * cell;
+          var cy = (y + 1.5) * cell;
+          var arm = cell * 0.38 * scale;
+          ctx.save();
+          ctx.shadowColor = "rgba(255, 215, 94, 0.85)";
+          ctx.shadowBlur = cell * 0.5;
+          ctx.strokeStyle = "#ffd75e";
+          ctx.lineWidth = Math.max(2, cell * 0.16);
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(cx - arm, cy - arm);
+          ctx.lineTo(cx + arm, cy + arm);
+          ctx.moveTo(cx + arm, cy - arm);
+          ctx.lineTo(cx - arm, cy + arm);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        /* ---------- main loop ---------- */
+        var lastTime = performance.now();
+        function frame(now) {
+          var dt = Math.min(0.1, (now - lastTime) / 1000);
+          lastTime = now;
+          if (state === "playing") {
+            accumulator += dt;
+            var interval = 1 / speed();
+            var guard = 0;
+            while (accumulator >= interval && state === "playing" && guard < 8) {
+              accumulator -= interval;
+              step();
+              interval = 1 / speed();
+              guard += 1;
+            }
+            if (guard >= 8) accumulator = 0;
+          } else {
+            accumulator = 0;
+          }
+          draw(now);
+          requestAnimationFrame(frame);
+        }
+
+        reset();
+        setState("ready");
+        fitCanvas();
+        // Fonts/layout may shift the width after first paint.
+        setTimeout(fitCanvas, 60);
+        requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
+</html>
