@@ -2,7 +2,7 @@
 
 A game my brother Scott had me build when I was 13. It ran on a Commodore 64, written in BASIC, using the C64 character set.
 
-Decades later, I described it from memory to two AI models: Muse and Gemma (running locally) starting with the same prompt. Each rebuilt it for the browser. Both versions are in this repo. Muse opted for a modern look and feel with cross-platform support while Gemma opted for the strictly retro experience.
+Decades later, I described it from memory to two AI models: Muse and Gemma 4 12B QAT (running locally) starting with the same prompt. Each rebuilt it for the browser. Both versions are in this repo. Muse opted for a modern look and feel with cross-platform support while Gemma opted for the strictly retro experience.
 
 ## The game
 
