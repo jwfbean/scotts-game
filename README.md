@@ -28,7 +28,7 @@ Muse's version also has one deliberate deviation from the original, added after 
 
 ## Running it
 
-Muse's version is a single self-contained HTML file. Gemma's is Javascript embedded in HTML. Open `muse/index.html` or `gemma/index.html` in a browser to play.
+Muse's version is a single self-contained HTML file. Gemma's is Javascript embedded in HTML. Open `muse/scotts-game.html` or `gemma/index.html` in a browser to play.
 
 ## Credits
 
